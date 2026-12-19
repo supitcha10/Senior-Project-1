@@ -1,13 +1,16 @@
 from playwright.sync_api import sync_playwright
 import re
 import time
+import db
 
 URL = "https://www.jobthai.com/%E0%B8%AB%E0%B8%B2%E0%B8%87%E0%B8%B2%E0%B8%99/%E0%B8%87%E0%B8%B2%E0%B8%99%E0%B8%97%E0%B8%B1%E0%B9%89%E0%B8%87%E0%B8%AB%E0%B8%A1%E0%B8%94"
 JOB_LINK = 'a[href*="/th/company/job/"]'
 DATE_PATTERN = r"\d{1,2} [ก-๙]+\.[ก-๙]+\. \d{2}"   # เช่น 19 ธ.ค. 69
 NEXT_BUTTON = 'a[id^="job-list-pagination-next"]'
 DELAY_SECONDS = 10
-MAX_PAGES = 3
+MAX_PAGES = 5
+STOP_AFTER_NO_NEW = 2
+
 
 def get_text(card, selector):
     """อ่านข้อความจาก selector ในการ์ด ถ้าไม่เจอให้คืน None"""
@@ -57,45 +60,60 @@ def scrape_current_page(page):
 
 
 def main():
-    all_jobs = []
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False)
-        page = browser.new_page()
-        page.goto(URL)
-        page.wait_for_selector(JOB_LINK)
+    conn = db.connect()
+    run_id = db.start_run(conn)
+    pages_done = 0
+    total_new = 0
+    pages_without_new = 0
+    status = "error"          # ถ้าพังกลางทาง จะบันทึกว่า error
 
-        for page_no in range(1, MAX_PAGES + 1):
-            jobs = scrape_current_page(page)
-            print(f"หน้า {page_no}: {len(jobs)} ประกาศ")
-            all_jobs.extend(jobs)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=False)
+            page = browser.new_page()
+            page.goto(URL)
+            page.wait_for_selector(JOB_LINK)
 
-            if page_no == MAX_PAGES:
-                break
+            for page_no in range(1, MAX_PAGES + 1):
+                jobs = scrape_current_page(page)
+                new_count = sum(db.save_job(conn, j) for j in jobs)
+                conn.commit()                     # บันทึกทุกหน้า
+                pages_done = page_no
+                total_new += new_count
+                print(f"หน้า {page_no}: {len(jobs)} ประกาศ ใหม่ {new_count}")
 
-            next_btn = page.locator(NEXT_BUTTON)
-            if next_btn.count() == 0:
-                print("ไม่มีปุ่มหน้าถัดไปแล้ว หยุด")
-                break
+                # เงื่อนไขหยุด
+                if new_count == 0:
+                    pages_without_new += 1
+                else:
+                    pages_without_new = 0
+                if pages_without_new >= STOP_AFTER_NO_NEW:
+                    print("เจอแต่ประกาศเก่าติดกันแล้ว หยุด")
+                    break
 
-            old_first = first_job_href(page)
-            time.sleep(DELAY_SECONDS) # เว้นระยะก่อนเรียกหน้าถัดไป
-            next_btn.first.click()
+                next_btn = page.locator(NEXT_BUTTON)
+                if next_btn.count() == 0:
+                    print("ไม่มีปุ่มหน้าถัดไปแล้ว หยุด")
+                    break
 
-            # รอจนการ์ดแรกเปลี่ยน (รอนานสุด 30 วินาที)
-            page.wait_for_function(
-                """([sel, old]) => {
-                    const a = document.querySelector(sel);
-                    return a && a.getAttribute('href') !== old;
-                }""",
-                arg=[JOB_LINK, old_first],
-                timeout=30000,
-            )
+                old_first = first_job_href(page)
+                time.sleep(DELAY_SECONDS)
+                next_btn.first.click()
+                page.wait_for_function(
+                    """([sel, old]) => {
+                        const a = document.querySelector(sel);
+                        return a && a.getAttribute('href') !== old;
+                    }""",
+                    arg=[JOB_LINK, old_first],
+                    timeout=30000,
+                )
 
-        browser.close()
-
-    ids = [j["job_id"] for j in all_jobs]
-    print("รวม", len(all_jobs), "รายการ / id ไม่ซ้ำ", len(set(ids)))
-
+            browser.close()
+        status = "ok"
+    finally:
+        db.finish_run(conn, run_id, pages_done, total_new, status)
+        conn.close()
+        print(f"จบ: {pages_done} หน้า ประกาศใหม่ {total_new} สถานะ {status}")
 
 if __name__ == "__main__":
     main()

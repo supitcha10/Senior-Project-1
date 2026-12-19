@@ -1,1 +1,17 @@
-venv/
+# ข้อมูลที่ดึงมา ห้ามขึ้น Git
+*.db
+*.db-journal
+*.html
+data/
+logs/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Mac
+.DS_Store
+
+# ความลับ (ถ้ามีในอนาคต)
+.env
