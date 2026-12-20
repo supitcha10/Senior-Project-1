@@ -8,6 +8,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/Users/supitchanaubon/projects/jobthai-scraper/.venv/bin/python</string>
+        <string>-u</string>
         <string>run_daily.py</string>
     </array>
 

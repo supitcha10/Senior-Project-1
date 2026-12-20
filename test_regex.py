@@ -1,4 +1,4 @@
-from detail_scraper import IT_TITLE
+from run_daily import IT_TITLE
 
 tests = {
     "Recruitment Officer (Mass)": False,

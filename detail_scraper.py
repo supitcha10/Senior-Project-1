@@ -12,7 +12,7 @@ HEADERS = {
 }
 TAG_KEYS = ["jobtype", "subjobtype", "province", "district", "businesstype"]
 DELAY_SECONDS = 10
-MAX_DETAILS_PER_RUN = 5     # เพดานต่อวัน กันรันนานเกินไป
+MAX_DETAILS_PER_RUN = 300     # เพดานต่อวัน กันรันนานเกินไป
 SAMPLE_MOD = 20               # 1 ใน 20 = 5%
 
 IT_TITLE = re.compile(

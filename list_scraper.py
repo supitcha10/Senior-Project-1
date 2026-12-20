@@ -8,8 +8,8 @@ JOB_LINK = 'a[href*="/th/company/job/"]'
 DATE_PATTERN = r"\d{1,2} [ก-๙]+\.[ก-๙]+\. \d{2}"   # เช่น 19 ธ.ค. 69
 NEXT_BUTTON = 'a[id^="job-list-pagination-next"]'
 DELAY_SECONDS = 10
-MAX_PAGES = 5
-STOP_AFTER_NO_NEW = 2
+MAX_PAGES = 200
+STOP_AFTER_NO_NEW = 3
 
 
 def get_text(card, selector):
@@ -69,7 +69,7 @@ def main():
 
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=False)
+            browser = p.chromium.launch(headless=True)
             page = browser.new_page()
             page.goto(URL)
             page.wait_for_selector(JOB_LINK)
